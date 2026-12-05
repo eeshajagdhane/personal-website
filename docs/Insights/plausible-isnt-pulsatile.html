@@ -78,9 +78,9 @@ ul.task-list li input[type="checkbox"] {
     <h2>The problem</h2>
     <p>Hospitals record blood pressure during surgery every few seconds, straight from an
     <strong>arterial line</strong>: a catheter in an artery connected to a pressure transducer.
-    That stream is gold for research, and it is full of moments that are not the patient at
-    all. The line gets zeroed against room air, flushed with saline, kinked, or disconnected,
-    and the monitor faithfully records every one of those as a blood pressure.</p>
+    That stream also contains readings that are not the patient. The line gets zeroed against
+    room air, flushed with saline, kinked, or disconnected, and each of those is recorded as a
+    blood pressure.</p>
     <p>I wanted to answer a simple-sounding question on open data: <em>how often does mean
     arterial pressure (MAP) drop below 65 mmHg during surgery, and which patient and case
     factors go with it?</em> Before that number means anything, the artifact has to come out,
@@ -127,7 +127,7 @@ ul.task-list li input[type="checkbox"] {
 <tr class="odd">
 <td>Sensor or line artifact</td>
 <td>Pressure at or near zero in 396 of 400 cases; flushes above 200 mmHg in 345; non-pulsatile pressure in 313</td>
-<td>Automated artifact filter, plus an alert when the arterial line reads flat, zero or spiking</td>
+<td>A validation check at data ingestion that flags flat, zero or spiking arterial values before analysis</td>
 </tr>
 <tr class="even">
 <td>Data-entry error</td>
@@ -199,8 +199,8 @@ ul.task-list li input[type="checkbox"] {
     <p>My first lower bound removed MAP <strong>at or below 0</strong>. Anything above zero was
     "physiologically possible", so it stayed. Then I checked the cleaned data the way a
     reviewer would, and the early-surgery MAP distribution had a 25th percentile of
-    <strong>9 mmHg</strong>. A quarter of patients at that point could not have been alive at
-    those pressures.</p>
+    <strong>9 mmHg</strong>. A sustained MAP of 9 mmHg is not physically plausible, which
+    points to artifact.</p>
     <p>The values were a transducer settling near zero, not landing exactly on it. Looking at
     every raw in-window reading shows the shape: a wall of values at or below zero, then more than
     31,000 readings between 0 and 20 mmHg that a "≤ 0" rule happily keeps.</p>
@@ -298,8 +298,8 @@ ul.task-list li input[type="checkbox"] {
 
   <section class="article-section">
     <h2>What goes with hypotension</h2>
-    <p>On the cleaned data I fit a multivariable logistic regression with seven predictors
-    (n = 363, 278 events, 85 non-events, max VIF 1.21, apparent AUC 0.774). Switch the
+    <p>On the cleaned data I fit a multivariable logistic regression with seven predictors:
+    n = 363, 278 events, 85 non-events, max VIF 1.21, AUC 0.774 (apparent, not validated). Switch the
     outcome definition to see which associations hold up.</p>
   </section>
 
@@ -327,10 +327,10 @@ ul.task-list li input[type="checkbox"] {
     to 1.78) and <strong>longer anesthesia</strong> (OR 1.58 per hour, 1.30 to 1.92) were
     associated with higher odds of hypotension. The duration result is partly built in: a
     cumulative-time outcome gives a longer case more chances to cross the line.</p>
-    <p><strong>Preoperative hypertension</strong> is the interesting one. At one minute its CI
-    crosses 1 (OR 1.85, 0.97 to 3.54). At five and ten minutes it does not (OR 2.35, 1.43 to
-    3.86 at ten). Only 85 cases had no hypotension at all under the one-minute definition, so
-    that model has less to learn from than the stricter ones.</p>
+    <p><strong>Preoperative hypertension</strong> is not associated under the main definition:
+    its CI crosses 1 (OR 1.85, 0.97 to 3.54). It excludes 1 only under the stricter
+    definitions: OR 2.07 (1.23 to 3.48) at five minutes and OR 2.35 (1.43 to 3.86) at ten. That
+    makes it a sensitivity-analysis result, not a main finding.</p>
     <div class="article-flagbox">
       <p><strong>What this does not show:</strong> that age or hypertension cause
       hypotension, or anything about how a patient should be managed. This is a single-centre,
@@ -371,10 +371,10 @@ ul.task-list li input[type="checkbox"] {
     <details class="article-details">
     <summary>Model choices</summary>
     <div class="article-det-body">
-    <p>Seven predictors for 85 non-events is about 12 events per variable on the smaller
-    side, which is why the predictor list is short and fixed in advance. Age, BMI and duration
+    <p>Events per variable is about 12: 85 non-events divided by 7 predictors, using the
+    smaller outcome class as the limiting count. That is why the predictor list is short and fixed in advance. Age, BMI and duration
     are scaled (per 10 years, per 5 kg/m², per hour) so the odds ratios read naturally.
-    Multicollinearity was checked with VIF (all under 1.25). The AUC is apparent, on the same
+    Multicollinearity was checked with VIF (max 1.21). The AUC is apparent, on the same
     data the model was fit on, so it is optimistic.</p>
     </div>
     </details>
