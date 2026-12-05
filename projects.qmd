@@ -30,6 +30,30 @@ pagetitle: "Projects"
     <div class="proj-card">
       <div class="proj-tags">
         <span class="proj-tag">Python</span>
+        <span class="proj-tag">Clinical data</span>
+        <span class="proj-tag">statsmodels</span>
+      </div>
+      <div class="proj-title">Perioperative Data Quality</div>
+      <div class="proj-sub">Finding, explaining and cleaning artifact in surgical blood-pressure data, then modelling hypotension.</div>
+      <div class="proj-block">
+        <div class="proj-block-label">Context</div>
+        <div class="proj-block-text">Intraoperative arterial pressure is recorded every few seconds and full of line artifact. I wanted to see how much of it is noise, why, and how much that changes a basic research result, using open VitalDB data.</div>
+      </div>
+      <div class="proj-block">
+        <div class="proj-block-label">Approach</div>
+        <div class="proj-block-text">Sampled 400 surgical cases, wrote 23 documented case- and signal-level rules, traced each flag to one of four root causes with a suggested fix, cleaned with a full audit log, and fit a multivariable logistic regression with sensitivity analyses.</div>
+      </div>
+      <div class="proj-block">
+        <div class="proj-block-label">Outcome</div>
+        <div class="proj-block-text">197,211 arterial values removed and logged. Two of my own rules were revised from evidence, moving the hypotension rate from 91.8% to 77.2%. Older age and longer anesthesia were associated with hypotension. Fully reproducible from one command.</div>
+      </div>
+      <a href="Insights/plausible-isnt-pulsatile.html" class="arrow-link">Read the write-up →</a>
+      <a href="https://github.com/eeshajagdhane/perioperative-data-quality" class="arrow-link" target="_blank" rel="noopener">View on GitHub →</a>
+    </div>
+
+    <div class="proj-card">
+      <div class="proj-tags">
+        <span class="proj-tag">Python</span>
         <span class="proj-tag">NLP</span>
         <span class="proj-tag">SEC EDGAR</span>
       </div>

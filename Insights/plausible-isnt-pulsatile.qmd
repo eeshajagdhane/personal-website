@@ -1,0 +1,570 @@
+---
+pagetitle: "Plausible isn't pulsatile"
+---
+
+```{=html}
+<nav class="nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="brand">EJ.</a>
+    <ul class="nav-links">
+      <li><a href="../about.html">About</a></li>
+      <li><a href="../experience.html">Experience</a></li>
+      <li><a href="../projects.html">Projects</a></li>
+      <li><a href="../hobbies.html">Hobbies</a></li>
+      <li><a href="../insights.html" class="active">Insights</a></li>
+    </ul>
+    <a href="../contact.html" class="btn-dark">Get in touch</a>
+  </div>
+</nav>
+
+<main>
+<div class="page page-article reveal">
+  <a href="../insights.html" class="arrow-link article-back">← Insights</a>
+
+  <div class="eyebrow page-eyebrow">Clinical Data Quality · Build</div>
+  <h1 class="page-title">Plausible isn't pulsatile</h1>
+  <p class="article-deck">
+    I wrote <em>23</em> data-quality rules for intraoperative blood pressure in <em>400</em>
+    surgical cases from an open dataset. Two of my own rules turned out to be wrong, and I only
+    found out by plotting what they let through. Fixing them moved the share of cases with
+    hypotension from <em>91.8%</em> to <em>77.2%</em>.
+  </p>
+
+  <dl class="article-meta">
+    <div><dt>Role</dt><dd>Builder</dd></div>
+    <div><dt>Case</dt><dd>Open perioperative data (VitalDB)</dd></div>
+    <div><dt>Stack</dt><dd>Python · pandas · statsmodels · matplotlib</dd></div>
+    <div><dt>Date</dt><dd>December 5, 2026</dd></div>
+  </dl>
+  <p><a href="https://github.com/eeshajagdhane/perioperative-data-quality" class="arrow-link" target="_blank" rel="noopener">View on GitHub →</a></p>
+
+  <section class="article-section">
+    <h2>The problem</h2>
+    <p>Hospitals record blood pressure during surgery every few seconds, straight from an
+    <strong>arterial line</strong>: a catheter in an artery connected to a pressure transducer.
+    That stream is gold for research, and it is full of moments that are not the patient at
+    all. The line gets zeroed against room air, flushed with saline, kinked, or disconnected,
+    and the monitor faithfully records every one of those as a blood pressure.</p>
+    <p>I wanted to answer a simple-sounding question on open data: <em>how often does mean
+    arterial pressure (MAP) drop below 65 mmHg during surgery, and which patient and case
+    factors go with it?</em> Before that number means anything, the artifact has to come out,
+    and every removal has to be explainable.</p>
+  </section>
+
+  <div class="article-stats">
+    <div class="article-stat"><div class="article-stat-v">400</div><div class="article-stat-l">Surgical cases sampled</div></div>
+    <div class="article-stat"><div class="article-stat-v">23</div><div class="article-stat-l">Documented quality rules</div></div>
+    <div class="article-stat"><div class="article-stat-v">197,211</div><div class="article-stat-l">Arterial values removed and logged</div></div>
+    <div class="article-stat"><div class="article-stat-v">91.8 → 77.2%</div><div class="article-stat-l">Hypotension rate, before and after fixing two rules</div></div>
+  </div>
+
+  <section class="article-section">
+    <h2>Data and cohort</h2>
+    <p><strong>VitalDB</strong> is an open dataset of 6,388 surgical cases from one Korean
+    academic hospital, released under CC BY 4.0. I kept adults under general anesthesia who had
+    an arterial line track (3,654 cases), drew a random sample of 400 with a fixed seed, and put
+    arterial MAP, systolic and diastolic pressure, cuff pressure and heart rate on a shared
+    2-second grid.</p>
+    <p>377 cases had usable arterial pressure after cleaning. The other 23 were not dropped
+    silently: each is flagged with a stated reason. 363 had complete covariates for the model.</p>
+  </section>
+
+  <section class="article-section">
+    <h2>Every flag gets a root cause</h2>
+    <p>There are 12 case-level rules (ages, heights, ASA class, start and end times) and 11
+    signal-level rules (impossible values, flushes, flatlines, spikes, gaps). Each rule has an
+    ID, a threshold, a reason, and one of four root causes. A root cause matters because it
+    points to a different fix upstream.</p>
+  </section>
+
+  <div class="article-tbl-wrap">
+    <table class="article-table">
+      <thead><tr><th>Root cause</th><th>Example in this sample</th><th>Suggested fix</th></tr></thead>
+      <tbody>
+        <tr><td>Sensor or line artifact</td><td>Pressure at or near zero in 396 of 400 cases; flushes above 200 mmHg in 345; non-pulsatile pressure in 313</td><td>Automated artifact filter, plus an alert when the arterial line reads flat, zero or spiking</td></tr>
+        <tr><td>Data-entry error</td><td>52 adult cases where the operation ends after anesthesia ends; 13 coded ASA VI, 9 of them one subject with repeat operations</td><td>Validation ranges and start-before-end checks at entry</td></tr>
+        <tr><td>Missing data</td><td>ASA class blank in 132 adult cases; arterial gaps of a minute or more mid-case in 79 sampled cases</td><td>Mandatory fields; documented reasons for monitoring gaps</td></tr>
+        <tr><td>Out-of-window recording</td><td>Arterial readings before induction or after emergence in 184 cases</td><td>Store anesthesia start/end with the signal and restrict metrics to that window</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <section class="article-section">
+    <p>Cleaning sets a flagged value to missing; it never edits or interpolates it. Every
+    change is written to a log by rule and case, so any single reading can be traced back to
+    the rule that removed it. In a typical case the cleaning removed <strong>7.2%</strong> of
+    the in-window recording (median).</p>
+  </section>
+
+  <section class="article-section">
+    <h2>One case, before and after</h2>
+    <p>Case 2345 is a 70-year-old having colorectal surgery. Toggle between the raw arterial
+    trace and the cleaned one. Hover to see which rule removed a point.</p>
+  </section>
+
+  <div class="article-panel">
+    <div class="article-panel-head">
+      <div>
+        <div class="article-panel-title">Arterial MAP, case 2345</div>
+        <div class="article-panel-sub">2,655 readings at 2-second spacing. The dashed line is
+        65 mmHg, the hypotension threshold.</div>
+      </div>
+      <div class="article-seg" role="group" aria-label="Trace">
+        <button id="b-raw" aria-pressed="true">Raw</button>
+        <button id="b-cln" aria-pressed="false">Cleaned</button>
+      </div>
+    </div>
+    <div class="article-legend" id="trace-lg">
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-flag)"></span>S01 · MAP &lt; 20</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-2)"></span>S02 · flush &gt; 200</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-a)"></span>S11 · non-pulsatile</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-b)"></span>S05 · flatline</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-3)"></span>S06 · spike</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--muted)"></span>Buffer around S01/S02</div>
+    </div>
+    <div class="article-chart-host">
+      <div class="article-chart-scroll"><svg id="trace" viewBox="0 0 720 300" role="img"
+        aria-label="Line chart of arterial mean pressure over time for case 2345, raw or cleaned"></svg></div>
+      <div class="article-tip" id="tip1"></div>
+    </div>
+    <p class="article-fine" id="trace-note"></p>
+  </div>
+
+  <section class="article-section">
+    <p>That cleaned trace is the <em>third</em> version. The first two looked reasonable,
+    and both were wrong.</p>
+  </section>
+
+  <section class="article-section">
+    <h2>Mistake one: the rule that was too polite</h2>
+    <p>My first lower bound removed MAP <strong>at or below 0</strong>. Anything above zero was
+    "physiologically possible", so it stayed. Then I checked the cleaned data the way a
+    reviewer would, and the early-surgery MAP distribution had a 25th percentile of
+    <strong>9 mmHg</strong>. A quarter of patients at that point could not have been alive at
+    those pressures.</p>
+    <p>The values were a transducer settling near zero, not landing exactly on it. Looking at
+    every raw in-window reading shows the shape: a wall of values at or below zero, then more than
+    31,000 readings between 0 and 20 mmHg that a "≤ 0" rule happily keeps.</p>
+  </section>
+
+  <div class="article-panel">
+    <div class="article-panel-head">
+      <div>
+        <div class="article-panel-title">Raw arterial MAP readings below 65 mmHg</div>
+        <div class="article-panel-sub">All in-window readings up to 200 mmHg across the 400
+        cases. Another 2,047,151 readings were above 65. Bands include their upper edge.</div>
+      </div>
+      <div class="article-seg" role="group" aria-label="Rule version">
+        <button id="b-v1" aria-pressed="false">Bound ≤ 0</button>
+        <button id="b-v2" aria-pressed="true">Bound &lt; 20</button>
+      </div>
+    </div>
+    <div class="article-legend">
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-flag)"></span>Removed by S01</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-1)"></span>Kept by S01</div>
+    </div>
+    <div class="article-chart-host">
+      <div class="article-chart-scroll"><svg id="bands" viewBox="0 0 720 290" role="img"
+        aria-label="Bar chart of raw MAP readings by 10 mmHg band below 65"></svg></div>
+      <div class="article-tip" id="tip2"></div>
+    </div>
+  </div>
+
+  <section class="article-section">
+    <p>Raising the bound to <strong>20 mmHg</strong> fixed the distribution: the early-MAP 25th
+    percentile went from 9 to 69 mmHg. I re-ran the whole outcome at bounds of 0, 10, 20 and
+    30 mmHg to show how much the result depends on that one number (see the chart further down).</p>
+  </section>
+
+  <section class="article-section">
+    <h2>Mistake two: plausible isn't pulsatile</h2>
+    <p>With the new bound in place, I drew the before/after figure for case 2345 and saw a flat
+    stretch sitting at about 22 mmHg that had survived cleaning. Every value was above 20 and
+    below 200, so every rule called it plausible.</p>
+    <p>A beating heart does not produce a flat line. Arterial pressure swings between systolic
+    and diastolic with every beat, and that gap (the <strong>pulse pressure</strong>) collapses
+    to near zero when the line is damped or clamped. In that stretch of case 2345 the median
+    pulse pressure was <strong>0 mmHg</strong>, against <strong>51 mmHg</strong> when the same
+    patient's MAP was above 65, while heart rate stayed at a normal 85.</p>
+  </section>
+
+  <div class="article-panel">
+    <div class="article-panel-title">Pulse pressure of readings that passed the other rules</div>
+    <div class="article-panel-sub">Systolic minus diastolic, in-window readings with MAP from
+    20 to 200 mmHg. Another 2,218,203 readings had a pulse pressure above 30.</div>
+    <div class="article-legend">
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-flag)"></span>Bands that hold S11 (pulse pressure &lt; 5)</div>
+      <div class="article-lg"><span class="article-sw" style="background:var(--s-1)"></span>Kept</div>
+    </div>
+    <div class="article-chart-host">
+      <div class="article-chart-scroll"><svg id="pp" viewBox="0 0 720 300" role="img"
+        aria-label="Bar chart of pulse pressure bands up to 30 mmHg"></svg></div>
+      <div class="article-tip" id="tip3"></div>
+    </div>
+  </div>
+
+  <section class="article-section">
+    <p>Overall, only <strong>0.32%</strong> of valid readings had a pulse pressure under 5
+    mmHg. Among readings with MAP under 65, it was <strong>2.26%</strong>, about seven times
+    as common. That is the problem in one line: the artifact concentrates exactly where the
+    outcome is measured. I added rule <strong>S11</strong>, which removes arterial MAP when
+    pulse pressure is under 5 mmHg. It fired in 313 of 400 cases.</p>
+    <div class="article-callout">
+      <p>Range checks ask whether a number could exist. The better question for a waveform is
+      whether the signal is behaving like the thing it measures.</p>
+    </div>
+  </section>
+
+  <section class="article-section">
+    <h2>How much the rules move the answer</h2>
+    <p>Hypotension here means MAP under 65 mmHg for a cumulative minute or more, following
+    Salmasi et al. (2017). I re-ran the full outcome under each rule version. Same patients,
+    same definition, different cleaning.</p>
+  </section>
+
+  <div class="article-panel">
+    <div class="article-panel-title">Share of the 377 cases classed as hypotensive</div>
+    <div class="article-panel-sub">S01 lower bound and whether S11 (pulse pressure) was applied.</div>
+    <div class="article-chart-host">
+      <div class="article-chart-scroll"><svg id="sens" viewBox="0 0 720 280" role="img"
+        aria-label="Bar chart of hypotension rate under six rule versions"></svg></div>
+      <div class="article-tip" id="tip4"></div>
+    </div>
+  </div>
+
+  <section class="article-section">
+    <p>The original rules would have reported <strong>91.8%</strong>. The final rules report
+    <strong>77.2%</strong> (291 of 377), with a median of 7.5 minutes below 65 (IQR 1.3 to
+    22.4), or 4.4% of monitored time. Moving the bound from 20 to 30 mmHg changes the answer by
+    another 2.4 points, which is why the bound and its evidence are documented rather than
+    presented as obvious.</p>
+  </section>
+
+  <section class="article-section">
+    <h2>What goes with hypotension</h2>
+    <p>On the cleaned data I fit a multivariable logistic regression with seven predictors
+    (n = 363, 278 events, 85 non-events, max VIF 1.21, apparent AUC 0.774). Switch the
+    outcome definition to see which associations hold up.</p>
+  </section>
+
+  <div class="article-panel">
+    <div class="article-panel-head">
+      <div>
+        <div class="article-panel-title">Odds ratios with 95% confidence intervals</div>
+        <div class="article-panel-sub">Log scale. Filled markers have a CI that excludes 1.</div>
+      </div>
+      <div class="article-seg" role="group" aria-label="Outcome definition">
+        <button id="b-d1" aria-pressed="true">≥ 1 min</button>
+        <button id="b-d5" aria-pressed="false">≥ 5 min</button>
+        <button id="b-d10" aria-pressed="false">≥ 10 min</button>
+      </div>
+    </div>
+    <div class="article-chart-host">
+      <div class="article-chart-scroll"><svg id="forest" viewBox="0 0 720 320" role="img"
+        aria-label="Forest plot of odds ratios for seven predictors"></svg></div>
+      <div class="article-tip" id="tip5"></div>
+    </div>
+    <p class="article-fine" id="forest-note"></p>
+  </div>
+
+  <section class="article-section">
+    <p>Under the main definition, <strong>older age</strong> (OR 1.47 per 10 years, 95% CI 1.21
+    to 1.78) and <strong>longer anesthesia</strong> (OR 1.58 per hour, 1.30 to 1.92) were
+    associated with higher odds of hypotension. The duration result is partly built in: a
+    cumulative-time outcome gives a longer case more chances to cross the line.</p>
+    <p><strong>Preoperative hypertension</strong> is the interesting one. At one minute its CI
+    crosses 1 (OR 1.85, 0.97 to 3.54). At five and ten minutes it does not (OR 2.35, 1.43 to
+    3.86 at ten). Only 85 cases had no hypotension at all under the one-minute definition, so
+    that model has less to learn from than the stricter ones.</p>
+    <div class="article-flagbox">
+      <p><strong>What this does not show:</strong> that age or hypertension cause
+      hypotension, or anything about how a patient should be managed. This is a single-centre,
+      exploratory sample with rule-based artifact detection and inferred root causes, and the
+      model has no external validation. The numbers are associations.</p>
+    </div>
+  </section>
+
+  <section class="article-section">
+    <h2>The technical layer</h2>
+    <div class="article-tech-label">For readers who want the mechanics</div>
+
+    <details class="article-details">
+    <summary>How cleaning works</summary>
+    <div class="article-det-body">
+    <p>Each signal rule returns a boolean mask over the 2-second grid. Masks are applied in a
+    fixed order, and the first rule to claim a reading is the one logged. Zeroing and flushes
+    ramp in and out, so readings within 4 seconds of an S01 or S02 value are also removed and
+    logged as a separate buffer, not hidden inside those rules.</p>
+    <p>Nothing is interpolated. A removed value is missing, and time below 65 mmHg is counted
+    only over valid readings inside the anesthesia window, so a long artifact gap cannot
+    create or erase hypotension.</p>
+    </div>
+    </details>
+
+    <details class="article-details">
+    <summary>Why the numbers are reproducible</summary>
+    <div class="article-det-body">
+    <p>The pipeline is six numbered scripts behind one entry point. Every headline number in
+    this post, the README and the one-page summary is written to a JSON file or CSV by code,
+    including the evidence behind both rule revisions and the six-row sensitivity table. A
+    from-scratch re-run reproduced every table and the key numbers identically.</p>
+    <p>The raw VitalDB snapshot is committed with the repo, so the analysis does not depend
+    on the API staying the same.</p>
+    </div>
+    </details>
+
+    <details class="article-details">
+    <summary>Model choices</summary>
+    <div class="article-det-body">
+    <p>Seven predictors for 85 non-events is about 12 events per variable on the smaller
+    side, which is why the predictor list is short and fixed in advance. Age, BMI and duration
+    are scaled (per 10 years, per 5 kg/m², per hour) so the odds ratios read naturally.
+    Multicollinearity was checked with VIF (all under 1.25). The AUC is apparent, on the same
+    data the model was fit on, so it is optimistic.</p>
+    </div>
+    </details>
+
+    <details class="article-details">
+    <summary>What I'd do differently</summary>
+    <div class="article-det-body">
+    <p><strong>Use the waveform, not just the summary tracks.</strong> Pulse pressure from
+    the monitor's systolic and diastolic numbers is a proxy for waveform quality. The raw arterial
+    waveform would allow proper damping detection.</p>
+    <p><strong>Validate rules against labelled artifact.</strong> The thresholds are argued
+    from physiology and checked against their own side effects, but no clinician labelled
+    which segments are artifact.</p>
+    <p><strong>Use a time-weighted outcome.</strong> Area under 65 mmHg, or minutes per hour,
+    would separate the duration effect from the patient effect.</p>
+    </div>
+    </details>
+  </section>
+
+  <section class="article-section">
+    <h2>What this taught me</h2>
+    <p><strong>A rule is a hypothesis, and its output is the test.</strong> Both mistakes were
+    invisible in the rules and obvious in the data they produced. The habit that caught them
+    was checking the cleaned distribution and plotting one case end to end, not re-reading the
+    code.</p>
+    <p><strong>Cleaning is part of the result.</strong> A 14.6-point swing in the headline rate
+    came from two thresholds. If a paper reports intraoperative hypotension without saying how
+    artifact was handled, the number is hard to compare.</p>
+    <p><strong>Explain every removal.</strong> 197,211 values were removed, and each one has a
+    rule, a case and a root cause. That is what makes the cleaning reviewable, and what lets a
+    root cause turn into a fix upstream.</p>
+    <div class="chips article-chips">
+      <span class="chip">Clinical data quality</span>
+      <span class="chip">Root-cause analysis</span>
+      <span class="chip">Audit logging</span>
+      <span class="chip">Sensitivity analysis</span>
+      <span class="chip">Logistic regression</span>
+      <span class="chip">Reproducible pipelines</span>
+      <span class="chip">Python</span>
+    </div>
+    <p class="article-fine">Independent, exploratory and educational analysis of public,
+    de-identified data. Not affiliated with any institution; no patient contact; no causal
+    claims or clinical recommendations. Data: VitalDB (CC BY 4.0), Lee HC et al., <em>Sci
+    Data</em> 2022;9:279. Hypotension definition: Salmasi V et al., <em>Anesthesiology</em>
+    2017;126:47–65. All figures come from the pipeline in the linked repository.</p>
+  </section>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span>Based in San Diego, CA · UCSD MS Business Analytics</span>
+    <div class="footer-links">
+      <a href="https://linkedin.com/in/eesha-jagdhane" target="_blank" rel="noopener">LinkedIn</a>
+      <a href="https://github.com/eeshajagdhane?tab=repositories" target="_blank" rel="noopener">GitHub</a>
+      <a href="mailto:ejagdhane99@gmail.com">Email</a>
+      <a href="../resume.pdf" target="_blank" rel="noopener">Resume</a>
+    </div>
+    <span>© 2026 Eesha Jagdhane</span>
+  </div>
+</footer>
+
+<script>
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  (function(){
+    function el(n,a){var e=document.createElementNS("http://www.w3.org/2000/svg",n);
+      for(var k in a)e.setAttribute(k,a[k]);return e;}
+    function place(tip,host,node){
+      var hb=host.getBoundingClientRect(),bb=node.getBoundingClientRect();
+      var lx=bb.left-hb.left+bb.width/2-tip.offsetWidth/2;
+      tip.style.left=Math.max(4,Math.min(lx,hb.width-tip.offsetWidth-4))+"px";
+      tip.style.top=(bb.top-hb.top-tip.offsetHeight-9)+"px";
+    }
+    function fmt(n){return n.toLocaleString("en-US");}
+    function txt(svg,a,s){var t=el("text",a);t.textContent=s;svg.appendChild(t);return t;}
+    function clear(svg){while(svg.firstChild)svg.removeChild(svg.firstChild);}
+    function hbar(svg,tip,rows,o){
+      /* rows: [label, value, color, tipHtml] */
+      clear(svg);
+      var W=720,H=+svg.getAttribute("viewBox").split(" ")[3],ML=o.ML||120,MR=70,MT=10,MB=10,
+          pw=W-ML-MR,ph=H-MT-MB,host=svg.parentNode.parentNode;
+      var max=o.max||Math.max.apply(null,rows.map(function(r){return r[1];}));
+      var X=function(v){return ML+(v/max)*pw;}, rh=ph/rows.length, bh=Math.min(24,rh-8);
+      rows.forEach(function(r){
+        var i=rows.indexOf(r), cy=MT+rh*i+rh/2;
+        var bar=el("rect",{x:ML,y:cy-bh/2,width:Math.max(2,X(r[1])-ML),height:bh,rx:4,fill:r[2]});
+        svg.appendChild(bar);
+        txt(svg,{x:ML-12,y:cy+4,"text-anchor":"end","class":"article-mlab"},r[0]);
+        txt(svg,{x:X(r[1])+8,y:cy+4,"class":"article-vlab"},o.lab?o.lab(r[1]):fmt(r[1]));
+        var hit=el("rect",{x:0,y:cy-rh/2,width:W,height:rh,fill:"transparent"});
+        hit.addEventListener("mouseenter",function(){bar.setAttribute("opacity",".8");
+          tip.innerHTML=r[3];tip.style.opacity=1;place(tip,host,bar);});
+        hit.addEventListener("mouseleave",function(){bar.setAttribute("opacity","1");tip.style.opacity=0;});
+        svg.appendChild(hit);
+      });
+    }
+    function seg(ids,fn){
+      ids.forEach(function(id){document.getElementById(id).addEventListener("click",function(){
+        ids.forEach(function(j){document.getElementById(j).setAttribute("aria-pressed",j===id);});
+        fn(id);});});
+    }
+
+    /* ---------- Case 2345 trace (from data/processed/clean_signals/2345.csv.gz) ---------- */
+    var RAW="-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-8,-4,2,12,14,18,19,19,19,23,17,15,15,15,13,13,8,7,7,7,14,14,17,17,16,16,17,17,17,17,18,18,18,18,18,18,18,18,19,19,22,22,22,22,22,21,22,23,18,24,24,23,23,23,23,24,24,24,24,24,24,24,24,24,24,24,24,21,21,20,19,19,20,20,20,21,21,21,22,22,22,22,22,22,22,22,21,21,20,21,21,21,23,23,23,23,23,23,24,24,23,23,23,23,23,23,23,23,23,23,23,23,23,23,23,23,23,23,23,23,24,24,23,23,23,23,23,23,23,23,23,23,23,23,23,23,24,24,23,23,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,23,23,24,24,24,24,24,24,24,24,24,24,24,24,24,24,22,-22,-24,-8,4,12,12,14,14,16,16,18,19,21,21,21,21,17,17,18,21,22,17,16,15,14,15,13,14,14,17,15,14,14,14,14,14,15,15,14,14,14,14,14,13,7,2,1,1,-2,8,1,1,5,5,6,7,5,4,4,21,49,84,90,90,97,97,91,89,89,64,63,62,75,75,63,63,62,63,63,84,84,85,86,82,82,76,76,218,220,222,222,222,270,227,227,65,62,58,53,49,49,49,47,47,46,46,31,15,19,24,20,18,27,-10,1,27,17,12,14,9,17,24,20,19,18,18,22,21,15,8,-13,-23,-24,-24,11,14,14,13,12,14,8,1,-3,-2,7,20,15,19,20,30,33,16,6,0,13,52,60,69,68,67,70,69,69,71,70,72,69,71,71,70,67,70,71,70,72,75,78,85,86,90,89,88,92,89,94,90,89,94,89,86,93,91,90,90,95,92,96,100,98,98,95,96,97,95,92,97,98,96,93,93,94,97,93,98,100,93,94,93,97,95,94,88,89,90,93,96,92,91,89,95,92,93,93,91,91,93,90,87,84,84,83,85,90,78,81,85,85,80,77,82,82,84,85,88,88,90,89,89,91,85,88,90,84,87,84,87,86,86,86,87,87,87,84,86,83,85,82,85,83,83,85,81,75,74,77,77,76,78,79,77,79,81,81,79,79,81,78,73,75,77,77,78,74,74,77,78,78,74,72,73,74,71,73,75,75,73,73,72,71,71,70,71,71,73,70,72,72,73,72,71,71,71,72,73,73,70,71,70,69,67,69,70,70,71,71,69,69,69,70,69,71,71,239,239,263,263,269,269,269,269,210,210,160,120,120,126,101,93,93,222,222,100,84,74,70,67,68,66,64,68,255,255,252,251,254,169,169,169,63,64,64,65,68,67,66,66,67,65,65,65,66,65,66,66,66,66,65,65,63,66,67,67,69,72,73,74,74,74,73,76,79,80,82,81,80,82,84,83,84,84,86,86,81,83,82,80,80,76,78,80,84,80,79,80,78,78,75,78,76,73,75,76,78,78,76,78,78,78,77,76,76,76,77,75,75,77,76,72,72,75,75,76,78,79,79,81,80,82,82,83,83,81,80,78,77,78,80,80,82,82,81,85,84,83,81,81,81,81,81,84,84,84,83,83,84,86,84,84,84,85,83,82,83,84,85,85,84,85,87,86,86,86,87,89,91,88,89,90,88,90,88,88,89,91,89,89,86,86,89,88,89,87,86,85,88,88,90,86,84,81,80,79,78,80,81,81,81,82,83,83,83,82,81,80,80,81,80,84,82,84,85,84,85,84,84,81,80,79,79,81,81,83,83,83,85,85,86,83,82,82,81,83,82,84,83,84,83,85,87,84,83,82,82,83,82,84,83,87,87,87,87,85,84,83,81,82,84,82,83,85,86,88,87,86,85,85,85,85,84,83,84,85,87,86,87,87,87,87,88,89,88,88,86,86,86,83,87,86,88,89,86,82,80,81,80,85,85,84,84,82,84,84,86,85,83,82,82,84,85,86,85,87,86,87,85,83,81,80,79,81,82,85,85,86,84,83,83,85,87,85,87,86,85,84,81,82,80,78,78,79,78,77,77,78,79,79,81,80,81,80,79,79,79,81,82,83,85,86,84,83,85,82,83,83,82,80,78,78,77,79,78,78,79,77,78,77,78,77,77,76,78,78,75,74,75,76,77,77,77,76,76,75,77,75,75,76,77,77,74,75,75,74,74,74,75,75,76,73,71,70,68,69,69,71,73,74,74,73,72,72,71,69,70,68,70,70,70,72,71,72,71,72,73,72,73,74,75,75,76,74,74,76,75,75,75,77,76,76,73,73,72,73,73,73,71,72,72,71,72,72,74,73,74,72,72,74,74,74,73,73,73,73,74,74,75,75,75,77,76,74,74,76,75,73,73,71,69,69,68,67,68,69,70,69,69,69,68,70,71,70,70,69,69,68,68,69,68,67,68,69,69,68,67,70,70,70,71,69,68,69,68,67,68,68,69,67,67,67,68,68,67,67,67,66,66,68,67,69,68,67,68,69,68,69,68,68,68,67,65,65,67,65,66,65,64,65,62,64,63,64,63,66,65,65,65,67,64,66,64,65,65,66,64,63,65,65,65,64,65,64,66,65,65,63,62,62,63,64,64,63,61,62,62,64,62,64,64,65,66,66,65,65,66,65,66,64,64,64,63,63,63,62,64,64,65,65,65,64,64,65,64,64,64,62,62,62,62,64,64,63,64,63,64,63,63,63,62,63,62,62,63,64,65,66,66,66,65,65,65,65,64,65,65,64,63,62,61,62,62,64,65,65,66,66,67,66,66,66,67,68,69,68,69,68,68,67,67,66,65,65,65,67,65,66,65,66,67,67,68,68,67,67,66,66,65,63,64,64,66,66,68,67,67,67,66,64,64,63,63,64,65,66,64,64,64,66,65,63,65,67,66,67,67,68,70,70,71,70,70,73,73,74,75,76,77,76,77,77,77,74,73,72,73,75,74,76,76,74,76,77,76,76,78,76,78,77,80,79,78,78,78,79,78,79,79,79,80,80,79,78,81,78,79,81,81,80,81,83,81,82,85,84,86,85,83,83,84,83,83,85,83,83,82,83,83,82,83,82,81,81,82,81,78,80,80,80,81,82,82,82,80,79,80,81,80,81,82,81,82,83,81,82,79,79,80,80,80,79,79,78,81,78,80,82,81,80,79,79,78,76,74,71,69,69,71,71,71,72,72,72,73,72,72,71,77,78,79,80,82,81,82,82,80,82,81,82,83,83,82,82,83,84,84,83,84,83,85,84,85,85,86,83,85,85,86,82,84,83,83,81,81,84,82,83,82,82,83,83,84,84,84,85,86,86,85,85,82,82,85,85,85,85,85,83,83,83,82,83,83,83,83,83,83,82,83,84,82,81,80,81,79,77,77,79,80,78,78,77,78,75,76,73,73,74,74,74,72,71,70,73,73,74,75,76,75,75,75,75,73,75,75,78,78,79,78,77,78,78,77,76,77,76,76,76,79,76,75,76,78,75,75,76,77,76,75,74,75,76,73,74,72,71,72,74,76,74,75,75,76,74,76,76,75,75,75,74,73,73,71,68,71,69,70,72,74,74,72,72,70,69,70,69,70,73,73,74,74,71,71,70,72,71,71,70,71,69,70,71,70,68,69,69,69,70,70,71,71,72,70,70,69,69,68,68,69,69,70,70,70,70,68,68,70,69,69,71,71,70,68,67,68,68,68,67,66,67,68,71,71,69,69,69,70,69,69,68,68,68,69,68,69,68,69,66,66,68,68,70,69,69,69,71,71,71,69,70,68,69,67,66,67,66,67,67,68,70,70,71,70,70,70,69,69,68,70,69,69,69,67,67,67,66,67,67,66,66,66,68,70,69,69,68,69,69,70,70,70,68,68,67,67,68,69,68,70,69,70,69,69,68,69,70,70,70,69,68,68,68,66,66,67,67,67,68,68,69,71,70,69,69,70,70,69,69,69,68,68,68,68,69,68,69,68,69,69,69,68,68,66,67,65,67,69,70,70,69,69,70,71,69,68,67,68,68,68,70,71,70,69,70,70,69,69,69,70,71,71,70,68,69,69,71,66,68,68,67,65,64,63,63,65,64,64,66,67,68,67,69,68,69,69,68,68,68,67,66,66,66,68,69,69,68,68,67,65,63,61,60,61,62,62,62,63,63,65,67,67,69,70,71,71,68,69,70,72,70,71,73,75,75,74,73,74,75,76,76,78,78,75,77,78,79,79,78,77,76,77,76,77,78,77,79,78,80,80,82,83,81,81,81,82,82,84,84,85,85,83,84,84,83,84,82,83,84,86,84,84,84,84,84,81,83,83,84,84,86,83,83,82,81,81,81,81,79,80,81,83,84,85,85,83,83,82,84,84,82,84,83,82,82,83,84,82,83,83,82,81,81,83,79,81,82,82,82,81,82,81,80,81,82,83,82,81,81,80,79,79,80,80,81,80,81,81,83,84,82,83,84,82,84,84,83,84,82,83,83,83,83,83,83,83,82,82,82,82,83,83,83,82,82,81,82,82,82,81,82,81,82,82,82,82,82,82,81,82,81,81,80,80,80,81,80,80,80,80,79,79,78,77,77,77,80,81,80,79,79,79,78,78,79,79,79,79,79,79,79,79,79,79,79,79,80,80,81,82,82,82,81,82,81,81,81,81,81,82,81,80,80,78,79,78,81,79,79,79,80,82,83,84,83,82,82,82,82,82,82,82,82,82,82,82,82,83,83,84,86,86,86,85,87,83,85,85,84,83,82,82,82,83,83,83,82,82,85,85,86,86,86,83,83,83,82,82,82,82,84,82,83,84,83,84,87,84,84,85,85,85,86,86,88,88,87,86,85,85,85,85,85,85,85,80,83,84,86,87,87,87,87,87,87,86,87,86,86,86,85,85,85,85,85,86,86,86,85,86,86,87,87,87,87,87,87,87,87,87,87,87,84,83,85,86,87,87,87,87,87,88,88,88,88,88,88,88,88,88,88,89,89,89,89,89,89,89,89,89,90,90,90,90,91,91,90,90,90,90,90,90,90,89,89,89,89,89,89,89,89,88,88,89,89,89,89,89,89,90,90,90,90,90,90,91,91,91,92,92,94,99,103,107,109,110,111,111,110,111,111,113,112,111,110,108,108,109,112,113,114,116,117,117,118,120,121,119,121,122,119,120,124,123,124,125,125,122,117,111,108,105,103,103,104,105,106,107,108,109,107,107,109,111,112,112,112,111,111,111,111,111,110,110,110,110,110,110,102,103,103,105,106,106,110,114,116,111,108,108,109,109,109,109,108,106,104,106,102,105,104,103,102,97,98,101,108,110,109,104,99,96,97,101,109,106,109,118,98,91,17,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-15,-16,-17,-6,3,-8,-11,-21,-40,-61,-61,-62,-63,-62,-61,-62,-61,-61,-62,-62,-62,-63,-63,-62,-62,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-61,-62,-61,-61,-61,-61,-61,-61,-69,-69,-2,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,0,0,0,-8,-8,-8,-8,-8,-8,-8,-8,-8,-8,-8,-8,-9,-9,-9,-9,-8,-8,-8,-8,-9,-9,-8,-8,-8,-8,-8,-8,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-9,-10,-10,-10,-10,-10";
+var CODE="1111111111111111111111111111111111111111b111111111111111111111111111111bb0000bb1bb00000000000000000bb11bbpp00pppppppp0p0000pppppppppppppppppppppppppppppppppppppppppppppppp55555555555555555555555555555555555555ppppppppppppp00bb111111111111bbbb111bb11111111111111111111111111111111111111bb000000000000000000000000bb22222222bb000p0000bb11bb1b11b11111bb111bb11111111111111111b11bbb1111bb0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bb2222222222bb000bb22bb00000bb22222bb06000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bb1111111111111111111111111111111111111111111111111111111111111111111111111111110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111111111111111111111111111111111111111111111111111111111111111111111";
+    (function(){
+      var raw=RAW.split(",").map(function(s){return s===""?null:+s;});
+      var RULE={"1":["S01","MAP below 20 mmHg","var(--s-flag)"],"2":["S02","Flush above 200 mmHg","var(--s-2)"],
+        "p":["S11","Non-pulsatile (pulse pressure < 5)","var(--s-a)"],"5":["S05","Flatline ≥ 60 s","var(--s-b)"],
+        "6":["S06","Spike > 40 mmHg in 2 s","var(--s-3)"],"b":["BUF","Within 4 s of S01/S02","var(--muted)"]};
+      var svg=document.getElementById("trace"), tip=document.getElementById("tip1"),
+          host=svg.parentNode.parentNode, note=document.getElementById("trace-note"),
+          lg=document.getElementById("trace-lg"), mode="raw";
+      var W=720,H=300,ML=46,MR=14,MT=14,MB=34,pw=W-ML-MR,ph=H-MT-MB,YMIN=-80,YMAX=280,TMAX=90;
+      var N=raw.length, T=function(i){return (2+2*i)/60;};
+      var X=function(t){return ML+t/TMAX*pw;}, Y=function(v){return MT+(YMAX-v)/(YMAX-YMIN)*ph;};
+      function draw(){
+        clear(svg);
+        [-50,0,50,100,150,200,250].forEach(function(v){
+          svg.appendChild(el("line",{x1:ML,x2:W-MR,y1:Y(v),y2:Y(v),stroke:"var(--grid)"}));
+          txt(svg,{x:ML-8,y:Y(v)+4,"text-anchor":"end","class":"article-ax"},v);
+        });
+        for(var t=0;t<=TMAX;t+=15) txt(svg,{x:X(t),y:H-12,"text-anchor":t===TMAX?"end":"middle","class":"article-ax"},t+(t===TMAX?" min":""));
+        svg.appendChild(el("line",{x1:ML,x2:W-MR,y1:Y(65),y2:Y(65),stroke:"var(--ink)","stroke-dasharray":"4 4","stroke-width":1,opacity:.6}));
+        txt(svg,{x:W-MR,y:Y(65)-6,"text-anchor":"end","class":"article-ax"},"65 mmHg");
+        txt(svg,{x:ML,y:MT-2,"class":"article-ax"},"mmHg");
+        /* line through kept values (cleaned) or all values (raw) */
+        var d="",pen=false;
+        for(var i=0;i<N;i++){
+          var keep=raw[i]!==null && (mode==="raw" || CODE[i]==="0");
+          if(keep){d+=(pen?"L":"M")+X(T(i)).toFixed(1)+" "+Y(raw[i]).toFixed(1);pen=true;}else pen=false;
+        }
+        svg.appendChild(el("path",{d:d,fill:"none",stroke:mode==="raw"?"var(--muted)":"var(--s-1)","stroke-width":mode==="raw"?1:1.4,"stroke-linejoin":"round",opacity:mode==="raw"?.7:1}));
+        if(mode==="raw"){
+          for(var j=0;j<N;j++){
+            if(CODE[j]!=="0" && raw[j]!==null)
+              svg.appendChild(el("circle",{cx:X(T(j)),cy:Y(raw[j]),r:2,fill:RULE[CODE[j]][2]}));
+          }
+        }
+        var guide=el("line",{x1:0,x2:0,y1:MT,y2:MT+ph,stroke:"var(--ink)","stroke-width":1,opacity:0});
+        svg.appendChild(guide);
+        var hit=el("rect",{x:ML,y:MT,width:pw,height:ph,fill:"transparent"});
+        hit.addEventListener("mousemove",function(e){
+          var r=svg.getBoundingClientRect(), px=(e.clientX-r.left)/r.width*W;
+          var i=Math.round(((px-ML)/pw*TMAX*60-2)/2); i=Math.max(0,Math.min(N-1,i));
+          guide.setAttribute("x1",X(T(i)));guide.setAttribute("x2",X(T(i)));guide.setAttribute("opacity",.35);
+          var v=raw[i], c=CODE[i], h="<b>"+T(i).toFixed(1)+" min</b><br>";
+          if(v===null) h+="No reading";
+          else if(c==="0") h+="MAP "+v+" mmHg · kept";
+          else h+="Raw MAP "+v+" mmHg<br>Removed by "+RULE[c][0]+": "+RULE[c][1];
+          tip.innerHTML=h;tip.style.opacity=1;place(tip,host,guide);
+        });
+        hit.addEventListener("mouseleave",function(){tip.style.opacity=0;guide.setAttribute("opacity",0);});
+        svg.appendChild(hit);
+        lg.style.visibility=mode==="raw"?"visible":"hidden";
+        note.textContent=mode==="raw"
+          ? "Removed in this case: S01 309 readings, S11 73, buffer 55, S05 38, S02 25, S06 1. The flat run near 22 mmHg is the S11 stretch."
+          : "Cleaned: 501 readings set to missing, none interpolated. Gaps in the line are removed or never-recorded readings.";
+      }
+      seg(["b-raw","b-cln"],function(id){mode=id==="b-raw"?"raw":"clean";draw();});
+      draw();
+    })();
+
+    /* ---------- Raw MAP bands (evidence_art_map_bands.csv) ---------- */
+    (function(){
+      var B=[["≤ 0",102563,0],["0–10",24945,10],["10–20",6619,20],["20–30",4236,30],
+             ["30–40",3218,40],["40–50",10653,50],["50–65",239657,65]];
+      var svg=document.getElementById("bands"), tip=document.getElementById("tip2"), bound=20;
+      function draw(){
+        hbar(svg,tip,B.map(function(b){
+          var removed=bound===0?b[2]===0:b[2]<=20;
+          return [b[0]+" mmHg",b[1],removed?"var(--s-flag)":"var(--s-1)",
+            "<b>MAP "+b[0]+" mmHg</b><br>"+fmt(b[1])+" readings<br>"+(removed?"Removed under this bound":"Kept under this bound")];
+        }),{ML:110});
+      }
+      seg(["b-v1","b-v2"],function(id){bound=id==="b-v1"?0:20;draw();});
+      draw();
+    })();
+
+    /* ---------- Pulse-pressure bands (evidence_pulse_pressure_bands.csv) ---------- */
+    (function(){
+      var B=[["≤ 0",6159,1],["0–2",189,1],["2–5",1584,1],["5–10",3025,0],["10–15",3310,0],
+             ["15–20",4098,0],["20–25",9251,0],["25–30",26892,0]];
+      hbar(document.getElementById("pp"),document.getElementById("tip3"),B.map(function(b){
+        return [b[0]+" mmHg",b[1],b[2]?"var(--s-flag)":"var(--s-1)",
+          "<b>Pulse pressure "+b[0]+" mmHg</b><br>"+fmt(b[1])+" readings"+(b[2]?"<br>Removed by S11 (below 5)":"")];
+      }),{ML:110});
+    })();
+
+    /* ---------- Sensitivity (sensitivity_map_lower_bound.csv) ---------- */
+    (function(){
+      var S=[["Original: ≤ 0, no S11",91.8,"var(--s-flag)","Early-MAP 25th percentile: 9 mmHg"],
+             ["< 20, no S11",81.4,"var(--s-1)","Early-MAP 25th percentile: 69 mmHg"],
+             ["≤ 0, with S11",83.8,"var(--s-1)","Early-MAP 25th percentile: 57 mmHg"],
+             ["< 10, with S11",80.6,"var(--s-1)","Early-MAP 25th percentile: 64.5 mmHg"],
+             ["Final: < 20, with S11",77.2,"var(--s-good)","Early-MAP 25th percentile: 69 mmHg"],
+             ["< 30, with S11",74.8,"var(--s-1)","Early-MAP 25th percentile: 73 mmHg"]];
+      hbar(document.getElementById("sens"),document.getElementById("tip4"),S.map(function(s){
+        return [s[0],s[1],s[2],"<b>"+s[0]+"</b><br>"+s[1]+"% hypotensive<br>"+s[3]];
+      }),{ML:170,max:100,lab:function(v){return v.toFixed(1)+"%";}});
+    })();
+
+    /* ---------- Forest plot (logistic_sensitivity.csv) ---------- */
+    (function(){
+      var L=["Age (per 10 y)","Male sex","BMI (per 5 kg/m²)","ASA ≥ 3","Emergency surgery","Preop hypertension","Duration (per hour)"];
+      var D={
+        d1:{ev:278,r:[[1.47,1.21,1.78,"< 0.001"],[1.03,0.59,1.80,"0.92"],[1.06,0.74,1.51,"0.75"],[0.60,0.28,1.32,"0.20"],[0.95,0.42,2.16,"0.91"],[1.85,0.97,3.54,"0.063"],[1.58,1.30,1.92,"< 0.001"]]},
+        d5:{ev:213,r:[[1.32,1.12,1.56,"0.001"],[0.76,0.47,1.24,"0.28"],[0.85,0.62,1.17,"0.33"],[0.65,0.33,1.25,"0.20"],[0.78,0.38,1.63,"0.51"],[2.07,1.23,3.48,"0.006"],[1.48,1.27,1.73,"< 0.001"]]},
+        d10:{ev:165,r:[[1.18,1.00,1.39,"0.055"],[1.12,0.70,1.79,"0.65"],[0.87,0.64,1.20,"0.41"],[0.79,0.42,1.52,"0.49"],[0.78,0.37,1.64,"0.51"],[2.35,1.43,3.86,"< 0.001"],[1.42,1.24,1.64,"< 0.001"]]}
+      };
+      var svg=document.getElementById("forest"), tip=document.getElementById("tip5"),
+          host=svg.parentNode.parentNode, note=document.getElementById("forest-note"), k="d1";
+      var W=720,H=320,ML=160,MR=150,MT=14,MB=36,pw=W-ML-MR,ph=H-MT-MB,LO=Math.log(0.25),HI=Math.log(4);
+      var X=function(v){return ML+(Math.log(v)-LO)/(HI-LO)*pw;}, rh=ph/L.length;
+      function draw(){
+        clear(svg);
+        [0.25,0.5,1,2,4].forEach(function(v){
+          svg.appendChild(el("line",{x1:X(v),x2:X(v),y1:MT,y2:MT+ph,stroke:v===1?"var(--ink)":"var(--grid)",opacity:v===1?.5:1}));
+          txt(svg,{x:X(v),y:H-14,"text-anchor":"middle","class":"article-ax"},v);
+        });
+        txt(svg,{x:W-MR+14,y:MT+4,"class":"article-ax"},"OR (95% CI)");
+        D[k].r.forEach(function(r,i){
+          var cy=MT+rh*i+rh/2+6, sig=r[1]>1||r[2]<1, c=sig?"var(--s-1)":"var(--muted)";
+          var g=el("g",{});
+          g.appendChild(el("line",{x1:X(r[1]),x2:X(r[2]),y1:cy,y2:cy,stroke:c,"stroke-width":2}));
+          g.appendChild(el("circle",{cx:X(r[0]),cy:cy,r:5.5,fill:sig?c:"var(--bg, #fff)",stroke:c,"stroke-width":2}));
+          svg.appendChild(g);
+          txt(svg,{x:ML-12,y:cy+4,"text-anchor":"end","class":"article-mlab"},L[i]);
+          txt(svg,{x:W-MR+14,y:cy+4,"class":"article-dlab",fill:"var(--ink)"},r[0].toFixed(2)+" ("+r[1].toFixed(2)+"–"+r[2].toFixed(2)+")");
+          var hit=el("rect",{x:0,y:cy-rh/2,width:W,height:rh,fill:"transparent"});
+          hit.addEventListener("mouseenter",function(){
+            tip.innerHTML="<b>"+L[i]+"</b><br>OR "+r[0].toFixed(2)+", 95% CI "+r[1].toFixed(2)+"–"+r[2].toFixed(2)+"<br>p "+r[3];
+            tip.style.opacity=1;place(tip,host,g);});
+          hit.addEventListener("mouseleave",function(){tip.style.opacity=0;});
+          svg.appendChild(hit);
+        });
+        note.textContent="n = 363 for every definition; "+D[k].ev+" events, "+(363-D[k].ev)+" non-events.";
+      }
+      seg(["b-d1","b-d5","b-d10"],function(id){k=id.slice(2);draw();});
+      draw();
+    })();
+  })();
+</script>
+```
