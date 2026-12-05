@@ -61,8 +61,8 @@ ul.task-list li input[type="checkbox"] {
   <h1 class="page-title">Plausible isn't pulsatile</h1>
   <p class="article-deck">
     I wrote <em>23</em> data-quality rules for intraoperative blood pressure in <em>400</em>
-    surgical cases from an open dataset. Two of my own rules turned out to be wrong, and I only
-    found out by plotting what they let through. Fixing them moved the share of cases with
+    surgical cases from an open dataset. One of my rules was wrong and one was missing, and I only
+    found out by plotting what the rules let through. Fixing both moved the share of cases with
     hypotension from <em>91.8%</em> to <em>77.2%</em>.
   </p>
 
@@ -191,17 +191,18 @@ ul.task-list li input[type="checkbox"] {
 
   <section class="article-section">
     <p>That cleaned trace is the <em>third</em> version. The first two looked reasonable,
-    and both were wrong.</p>
+    and both let artifact through.</p>
   </section>
 
   <section class="article-section">
     <h2>Mistake one: the rule that was too polite</h2>
     <p>My first lower bound removed MAP <strong>at or below 0</strong>. Anything above zero was
     "physiologically possible", so it stayed. Then I checked the cleaned data the way a
-    reviewer would, and the early-surgery MAP distribution had a 25th percentile of
-    <strong>9 mmHg</strong>. A sustained MAP of 9 mmHg is not physically plausible, which
-    points to artifact.</p>
-    <p>The values were a transducer settling near zero, not landing exactly on it. Looking at
+    reviewer would. Early MAP (each case's median over its first five minutes of arterial
+    monitoring) had a 25th percentile of <strong>9 mmHg</strong>: a quarter of cases started
+    at or below 9 mmHg. That is not plausible as a sustained arterial pressure, which points to
+    artifact.</p>
+    <p>The values were most likely a transducer settling near zero, not landing exactly on it. Looking at
     every raw in-window reading shows the shape: a wall of values at or below zero, then more than
     31,000 readings between 0 and 20 mmHg that a "≤ 0" rule happily keeps.</p>
   </section>
@@ -298,8 +299,9 @@ ul.task-list li input[type="checkbox"] {
 
   <section class="article-section">
     <h2>What goes with hypotension</h2>
-    <p>On the cleaned data I fit a multivariable logistic regression with seven predictors:
-    n = 363, 278 events, 85 non-events, max VIF 1.21, AUC 0.774 (apparent, not validated). Switch the
+    <p>On the cleaned data I fit a multivariable logistic regression with seven predictors
+    (age, sex, BMI, ASA class ≥ 3, emergency surgery, preoperative hypertension and anesthesia
+    duration): n = 363, 278 events, 85 non-events, max VIF 1.21, AUC 0.774 (apparent, not validated). Switch the
     outcome definition to see which associations hold up.</p>
   </section>
 
@@ -361,7 +363,8 @@ ul.task-list li input[type="checkbox"] {
     <div class="article-det-body">
     <p>The pipeline is six numbered scripts behind one entry point. Every headline number in
     this post, the README and the one-page summary is written to a JSON file or CSV by code,
-    including the evidence behind both rule revisions and the six-row sensitivity table. A
+    including the evidence behind both rule changes and the sensitivity table (four S01
+    bounds with S11, plus the original and 20 mmHg bounds without it: six rows). A
     from-scratch re-run reproduced every table and the key numbers identically.</p>
     <p>The raw VitalDB snapshot is committed with the repo, so the analysis does not depend
     on the API staying the same.</p>
@@ -371,8 +374,8 @@ ul.task-list li input[type="checkbox"] {
     <details class="article-details">
     <summary>Model choices</summary>
     <div class="article-det-body">
-    <p>Events per variable is about 12: 85 non-events divided by 7 predictors, using the
-    smaller outcome class as the limiting count. That is why the predictor list is short and fixed in advance. Age, BMI and duration
+    <p>The model has about 12 outcomes per predictor, counting the smaller class: 85
+    non-events divided by 7 predictors. That is why the predictor list is short and fixed in advance. Age, BMI and duration
     are scaled (per 10 years, per 5 kg/m², per hour) so the odds ratios read naturally.
     Multicollinearity was checked with VIF (max 1.21). The AUC is apparent, on the same
     data the model was fit on, so it is optimistic.</p>
@@ -401,10 +404,10 @@ ul.task-list li input[type="checkbox"] {
     was checking the cleaned distribution and plotting one case end to end, not re-reading the
     code.</p>
     <p><strong>Cleaning is part of the result.</strong> A 14.6-point swing in the headline rate
-    came from two thresholds. If a paper reports intraoperative hypotension without saying how
+    came from one changed threshold and one added rule. If a paper reports intraoperative hypotension without saying how
     artifact was handled, the number is hard to compare.</p>
-    <p><strong>Explain every removal.</strong> 197,211 values were removed, and each one has a
-    rule, a case and a root cause. That is what makes the cleaning reviewable, and what lets a
+    <p><strong>Explain every removal.</strong> 197,211 values were removed, and each one is logged
+    with a case and the rule that removed it, and every rule has a root cause. That is what makes the cleaning reviewable, and what lets a
     root cause turn into a fix upstream.</p>
     <div class="chips article-chips">
       <span class="chip">Clinical data quality</span>
