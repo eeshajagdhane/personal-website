@@ -1082,3 +1082,17 @@ a.insight-item { display: block; color: inherit; cursor: pointer; }
 
 /* Quarto reset */
 main.content { padding: 0; margin: 0; max-width: none; }
+
+/* Chart colors matched to the site's warm palette. Order and steps are checked for
+   color-blind readers, so change them together. --------------------------------- */
+.charts-warm {
+  --s-1: #a8452a;   /* brick */
+  --s-2: #dba03f;   /* amber */
+  --s-3: #506b1c;   /* olive */
+  --s-a: #8a3f6e;   /* plum */
+  --s-b: #c9752b;   /* orange */
+}
+/* A long row of chart buttons wraps on a phone instead of widening the page. */
+@media (max-width: 720px) {
+  .article-seg-wrap { flex-wrap: wrap; border-radius: 18px; }
+}

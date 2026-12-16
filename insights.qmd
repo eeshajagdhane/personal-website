@@ -38,11 +38,11 @@ pagetitle: "Insights"
     </a>
     <a href="Insights/two-sources-zero-overlap.html" class="insight-item">
       <div class="insight-tag">Deal Sourcing · Build</div>
-      <div class="insight-title">Two sources, zero overlap</div>
+      <div class="insight-title">Two sources, one overlap</div>
       <div class="insight-desc">
-        I scored 438 startups against an AI-infrastructure thesis using only public SEC filings
+        I scored 888 startups against an AI-infrastructure thesis using only public SEC filings
         and the Y Combinator directory. Changing one sentence in the thesis moved healthcare
-        from 0% to 43% of the top 30. The two sources still never named the same company.
+        from 0% to 87% of the top 30. The two sources named the same company exactly once.
       </div>
       <span class="arrow-link">Read →</span>
     </a>
